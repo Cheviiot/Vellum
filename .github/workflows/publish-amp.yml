@@ -1,0 +1,40 @@
+name: Publish AMP image
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    if: startsWith(github.event.release.tag_name, 'amp-v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Verify and publish the release image
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME#amp-v}"
+          [[ "$tag" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          work="$(mktemp -d "$RUNNER_TEMP/vellum-image.XXXXXX")"
+          trap 'rm -rf -- "$work"' EXIT
+          cd "$work"
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --pattern amp-linux-amd64.oci.tar --pattern SHA256SUMS
+          sha256sum --strict --check SHA256SUMS
+          if ! command -v skopeo >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y skopeo
+          fi
+          printf '%s' "$GH_TOKEN" | skopeo login --authfile "$work/auth.json" \
+            --username "$GITHUB_ACTOR" --password-stdin ghcr.io
+          skopeo copy --preserve-digests --dest-authfile "$work/auth.json" \
+            --digestfile "$work/digest" oci-archive:amp-linux-amd64.oci.tar \
+            "docker://ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/agent-memory-platform:$tag"
+          printf 'Image digest: %s\n' "$(cat "$work/digest")" >> "$GITHUB_STEP_SUMMARY"
