@@ -1,0 +1,26 @@
+manifestVersion: 1
+id: vellum-agent-memory-platform
+storage:
+  dataRoot: data
+category: ai
+name: Agent Memory Platform
+version: "0.1.0"
+tagline: Локальная память для AI-агентов
+description: |-
+  Храните заметки, решения и рабочий контекст в своём Umbrel. Ищите по записям,
+  просматривайте историю и возвращайте записи из архива.
+
+  Откройте приложение в Umbrel и введите пароль приложения. Владелец может
+  создать отдельный ключ чтения или записи для каждого MCP-клиента.
+releaseNotes: Первый выпуск для Vellum.
+developer: Agent Memory Platform
+website: https://github.com/Cheviiot/Vellum
+repo: https://github.com/Cheviiot/Vellum
+support: https://github.com/Cheviiot/Vellum/issues
+dependencies: []
+port: 18765
+path: "/"
+gallery: []
+deterministicPassword: true
+requiresHttps: true
+icon: https://raw.githubusercontent.com/Cheviiot/Vellum/main/vellum-agent-memory-platform/icon.png

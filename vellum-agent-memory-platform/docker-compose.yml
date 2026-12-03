@@ -1,0 +1,62 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: vellum-agent-memory-platform_server_1
+      APP_PORT: 8765
+      PROXY_AUTH_WHITELIST: "/mcp"
+
+  init_data:
+    image: &amp_image "ghcr.io/cheviiot/agent-memory-platform:0.1.0@sha256:1c2e812ec345f782850507ca36856df0dccc1920a82f8e0263068c38981c4090"
+    user: "0:0"
+    network_mode: none
+    cap_drop: [ALL]
+    cap_add: [CHOWN, FOWNER]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    volumes:
+      - ${APP_DATA_DIR}/data:/data
+    entrypoint:
+      - python
+      - -c
+      - |
+        import os
+        os.chown("/data", 1000, 1000)
+        os.chmod("/data", 0o700)
+
+  server:
+    image: *amp_image
+    platform: linux/amd64
+    user: "1000:1000"
+    entrypoint: ["amp-umbrel"]
+    init: true
+    restart: "no"
+    stop_grace_period: 30s
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    tmpfs:
+      - /tmp
+    depends_on:
+      init_data:
+        condition: service_completed_successfully
+    volumes:
+      - ${APP_DATA_DIR}/data:/data
+    environment:
+      APP_PASSWORD: "${APP_PASSWORD:?Umbrel must provide APP_PASSWORD}"
+      AMP_DB: /data/memory.db
+      AMP_HTTP_HOST: 0.0.0.0
+      AMP_HTTP_PORT: "8765"
+      AMP_ALLOW_CONTAINER_BIND: "1"
+      AMP_ALLOWED_HOSTS: "${APP_DOMAIN:?Umbrel must provide APP_DOMAIN}:${APP_PROXY_PORT:-18765},${APP_DOMAIN},${DEVICE_HOSTNAME:-umbrel}:${APP_PROXY_PORT:-18765},${DEVICE_HOSTNAME:-umbrel},127.0.0.1:8765"
+      AMP_ALLOWED_ORIGINS: "https://${APP_DOMAIN}:${APP_PROXY_PORT:-18765},https://${APP_DOMAIN},https://${DEVICE_HOSTNAME:-umbrel}:${APP_PROXY_PORT:-18765},https://${DEVICE_HOSTNAME:-umbrel}"
+      PYTHONDONTWRITEBYTECODE: "1"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/', timeout=2).close()"
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
